@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.6.0 - 2026-11-28
+
+Появились отдельные вкладки «Заметки» и «Пасты». Сохраняйте тексты в приложении или из чата и вызывайте их по названию. Во вкладках есть понятная справка с примерами команд.
+
+Все команды доступны только владельцу канала и доверенным никам. Укажите их в разделе «Команды и доступ»; там же можно переименовать команды. Входить в Twitch заново не нужно.
+
+Также в публичный выпуск вошли **люркеры с аватарками в OBS** и **команды в ответ на сообщение**. Для люркеров включите функцию в отдельной вкладке и добавьте оттуда источник в OBS. `!кусь` или `!обнять` без ника, написанные ответом, выбирают автора исходного сообщения.
+
+Остальные изменения:
+
+- Добавление из чата берёт предыдущее сообщение того же автора. Занятое название не перезаписывается; сохранённый текст редактируется в приложении.
+- Поиск, подтверждение удаления, отдельные черновики и обновление списка после изменений из чата.
+- Заметки и пасты входят в резервные копии. Существующие команды, черновики, настройки, люркеры и вход сохраняются.
+- Сохраняются общая пауза, антиспам и режим тишины. Права модератора без добавления ника в доверенные не дают доступа к заметкам и пастам.
+
+## 0.5.2 - Included in 0.6.0
+
+- Directed participant steps use the replied-to message's author when no username argument is provided. Explicit usernames keep priority; random-only, self-only and commands without participant steps keep their behavior.
+- Reply commands also recognize Twitch's leading parent/thread mention without changing the original message or inferring a target from unrelated mentions. Replies work without a chatter snapshot and do not consume random participant history.
+- Existing commands, drafts, response templates, authentication and profile identity are unchanged.
+
+## 0.5.1 - Included in 0.6.0
+
+- Lurker avatars use the signed-in broadcaster's user token even when looking up another viewer. Public OAuth no longer attempts an unavailable app token for those lookups.
+- Late avatar replies after disconnect or an account switch are ignored. Regression coverage exercises the real SDK authentication provider with broadcaster-only credentials and mocked HTTP transport.
+
+## 0.5.0 - Included in 0.6.0
+
+- Optional Lurkers tab with an independent transparent OBS source, square Twitch avatars, adjustable corners, border, width, direction and overlap limit.
+- Repeating the lurk command leaves membership order unchanged. Other chat messages remove their author even when ordinary command replies are paused or rate-limited.
+- Oldest avatars hide when the container is full and return in their original order as space opens. Digitizing entrances, finer faster dissolves and smooth sliding do not run an idle animation loop.
+- Complete chatter snapshots confirm five minutes of absence by default. Network failures and reconnects reset absence evidence rather than deleting the roster. Twitch chat presence is not a stream-viewing guarantee.
+- Separate in-app test preview, persistent channel-scoped roster and appearance, stable source URL, local startup loader and opt-in exact-source OBS recovery. Existing commands, drafts, authentication and profile identity remain unchanged.
+
 ## 0.4.5 - Local
 
 - Optional Quiet mode in Protection: one shared rolling 60-second limit, default five commands when enabled. An accepted multi-line response counts once. Automatic announcements and previews do not use the budget.

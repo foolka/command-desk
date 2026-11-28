@@ -58,6 +58,7 @@ class Store{
       }
       if(!fs.existsSync(marker))atomic(marker,JSON.stringify({version:1,id:this.meta('id')}));
       this.db.prepare('DELETE FROM seen WHERE at<?').run(now()-86400000);
+      this.snippets=new (require('./snippets.cjs').SnippetStore)(this);
     }catch(e){this.db.close();throw e;}
   }
   meta(key,fallback=null){const row=this.db.prepare('SELECT value FROM meta WHERE key=?').get(key);return row?JSON.parse(row.value):fallback;}
@@ -109,12 +110,13 @@ class Store{
     const used=new Set();
     for(const c of commands)for(const t of new Set([c.trigger,...c.aliases])){
       if(used.has(t))throw Error('duplicateTrigger');used.add(t);
+      if(this.snippets?.triggers().includes(t)&&!this.commands().some(old=>old.id===c.id&&[old.trigger,...old.aliases].includes(t)))throw Error('snippetCommandConflict');
     }
   }
   backup(){
     const folder=path.join(this.root,'backups');fs.mkdirSync(folder,{recursive:true});
     const file=path.join(folder,`${this.now()}-${randomUUID()}.json`);
-    atomic(file,JSON.stringify({version:1,commands:this.commands(),commandOrder:this.meta('commandOrder',[]),settings:this.settings(),announcements:this.meta('announcements',[]),announcementSettings:this.meta('announcementSettings'),draft:this.meta('draft'),commandDrafts:this.drafts(),selectedCommand:this.meta('selectedCommand'),timerDraft:this.meta('timerDraft')},null,2));
+    atomic(file,JSON.stringify({version:1,commands:this.commands(),commandOrder:this.meta('commandOrder',[]),settings:this.settings(),announcements:this.meta('announcements',[]),announcementSettings:this.meta('announcementSettings'),draft:this.meta('draft'),commandDrafts:this.drafts(),selectedCommand:this.meta('selectedCommand'),timerDraft:this.meta('timerDraft'),lurkerSettings:this.meta('lurkerSettings'),lurkerRoster:this.meta('lurkerRoster'),snippets:this.snippets?.snapshot()},null,2));
     const files=fs.readdirSync(folder).filter(n=>/^\d+-[a-f0-9-]+\.json$/.test(n)).sort();
     for(const old of files.slice(0,-20))fs.unlinkSync(path.join(folder,old));
   }

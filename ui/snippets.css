@@ -1,0 +1,145 @@
+.b-snippets {
+	display: grid;
+	grid-template-columns: 250px minmax(0, 1fr);
+	width: 100%;
+	min-height: 0;
+}
+.b-snippets__sidebar {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	min-height: 0;
+	padding: 20px 14px;
+	border-right: 1px solid var(--line);
+	background: var(--sidebar);
+}
+.b-snippets__list {
+	overflow: auto;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	min-height: 0;
+}
+.b-snippets__item {
+	margin-bottom: 6px;
+}
+.b-snippets__row {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 5px;
+	width: 100%;
+	text-align: left;
+	padding: 12px;
+	border-color: transparent;
+}
+.b-snippets__row--active {
+	border-color: var(--accent);
+	background: var(--accent-bg);
+}
+.b-snippets__name {
+	overflow-wrap: anywhere;
+	font-size: 14px;
+}
+.b-snippets__excerpt {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 12px;
+	color: var(--muted);
+}
+.b-snippets__main {
+	min-width: 0;
+	overflow: auto;
+	padding: 24px 28px;
+}
+.b-snippets__form {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+}
+.b-snippets__heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	flex-wrap: wrap;
+}
+.b-snippets__field {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.b-snippets__text {
+	min-height: 110px;
+	line-height: 1.6;
+	caret-color: var(--accent);
+}
+.b-snippets__input {
+	caret-color: var(--accent);
+}
+.b-snippets__meta {
+	font-size: 12px;
+	color: var(--muted);
+}
+.b-snippets__warning {
+	border-left: 3px solid var(--danger);
+	padding: 12px;
+	color: var(--danger);
+	line-height: 1.5;
+}
+.b-snippets__warning[hidden] {
+	display: none;
+}
+.b-snippets__empty {
+	padding: 16px 0;
+	color: var(--muted);
+}
+.b-snippets__settings {
+	margin-top: 28px;
+	border-top: 1px solid var(--line);
+	padding-top: 20px;
+}
+.b-snippets__summary {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	cursor: pointer;
+	margin-bottom: 20px;
+	font-weight: 600;
+}
+.b-snippets__commands {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 14px;
+}
+.b-snippets__actions {
+	display: flex;
+	justify-content: flex-end;
+}
+.b-snippets__guide {
+	margin-top: 28px;
+	border-top: 1px solid var(--line);
+	padding-top: 20px;
+}
+.b-snippets__guide-content {
+	display: grid;
+	gap: 14px;
+	line-height: 1.6;
+	color: var(--muted);
+}
+.b-snippets__help-list {
+	display: grid;
+	gap: 14px;
+	list-style: none;
+	padding: 0;
+	margin: 0;
+}
+.b-snippets__help-item {
+	display: grid;
+	gap: 4px;
+}
+.b-snippets__example {
+	color: var(--accent);
+	overflow-wrap: anywhere;
+}

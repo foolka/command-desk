@@ -24,4 +24,7 @@ jobs:
       - run: npm run test:ui
       - run: npm run test:selection
       - run: npm run test:controls
+      - run: npm run test:snippets
+      - run: npm run test:lurkers
+      - run: npm run test:overlay
       - run: npm audit --omit=dev --audit-level=high

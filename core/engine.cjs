@@ -1,9 +1,19 @@
 const {randomInt}=require('node:crypto');
 const {BASE,BOTS,normalize,settings}=require('./model.cjs');
 const {SpamGuard,QuietWindow,quietMessage}=require('./spam.cjs');
+const {SnippetChat}=require('./snippet-chat.cjs');
 // Ignore trailing chat padding, never remove characters inside names or text.
 const chatText=text=>text.trimStart().replace(/[\s\u034f\u200b\u2060\u2063\u{e0000}]+$/u,'');
 const words=text=>chatText(text).split(/\s+/u);
+// Twitch can prefix replies with the thread author's mention; keep raw chat intact.
+function commandWords(event){
+  const parts=words(event.text),reply=event.reply;
+  if(reply?.messageId&&parts[1]?.startsWith('!')&&parts[0].startsWith('@')){
+    const nick=parts[0].slice(1).toLowerCase();
+    if([reply.login,reply.threadLogin].some(login=>typeof login==='string'&&/^[a-z0-9_]{1,25}$/i.test(login)&&login.toLowerCase()===nick))parts.shift();
+  }
+  return parts;
+}
 // Existing templates may already prefix a participant variable with @.
 const fill=(text,values)=>text.replace(/(@*)\{([a-z][a-z0-9_]*)\}/g,(_,prefix,key)=>{
   const value=String(values[key]??'');return prefix&&value.startsWith('@')?value:prefix+value;
@@ -58,7 +68,7 @@ function randomLine(lines,values,previous,rng){
   return pool[rng(pool.length)];
 }
 function evaluate(command,event,audience,config={},rng=randomInt,memory,remember=commit=>commit()) {
-  const parts=words(event.text);
+  const parts=commandWords(event);
   const values=Object.assign(Object.create(null),{user:mention(event.login,event.name),login:event.login,channel:event.channel||'',args:parts.slice(1).join(' '),arg1:parts[1]||'',command:parts[0],commands:config.commandList||''});
   const excluded=new Set([...BOTS,...(config.excluded||[]),event.channel||''].map(s=>s.toLowerCase()));
   const trace=[],numbers=new Map();
@@ -73,12 +83,13 @@ function evaluate(command,event,audience,config={},rng=randomInt,memory,remember
   for(const s of command.steps) {
     let value;
     if(s.type==='target') {
-      const explicit=s.mode==='argument'||(s.mode==='argument_or_random'&&values.arg1);
+      const reply=event.reply?.messageId?event.reply:null;
+      const explicit=s.mode==='argument'||(s.mode==='argument_or_random'&&(values.arg1||reply));
       if(s.mode==='self')value=values.user;
       else if(explicit) {
-        const nick=values.arg1.replace(/^@/,'');
+        const nick=values.arg1?values.arg1.replace(/^@/,''):String(reply?.login??'');
         if(!/^[a-z0-9_]{1,25}$/i.test(nick))return {messages:command.invalidTargetText?[output(fill(command.invalidTargetText,values))]:[],trace,reason:'invalidTarget'};
-        value=mention(nick);
+        value=mention(nick,values.arg1?nick:reply?.name);
       }else{
         if(audience.status()!=='onlineReady')return {messages:[],trace,reason:audience.status()};
         const candidates=audience.candidates(excluded,event.userId,s.allowSelf);
@@ -114,9 +125,9 @@ function evaluate(command,event,audience,config={},rng=randomInt,memory,remember
   return {messages,trace,reason:'ready'};
 }
 class Engine {
-  constructor({store,now=Date.now,rng=randomInt}){Object.assign(this,{store,now,rng});this.audience=new Audience(now);this.cooldowns=new Map();this.spam=new SpamGuard(store,now);this.quiet=new QuietWindow(now);this.draws=new Map();this.previewDraws=new Map();}
-  reset(){this.audience.clear();this.cooldowns.clear();}
-  receive(event,remember){
+  constructor({store,now=Date.now,rng=randomInt}){Object.assign(this,{store,now,rng});this.audience=new Audience(now);this.cooldowns=new Map();this.spam=new SpamGuard(store,now);this.quiet=new QuietWindow(now);this.draws=new Map();this.previewDraws=new Map();this.snippets=new SnippetChat(store);}
+  reset(){this.audience.clear();this.cooldowns.clear();this.snippets.reset();}
+  receive(event,remember,consumed=false){
     if(!event.id||!event.userId||!event.login||typeof event.text!=='string')return null;
     if(!this.store.claim(event.id))return null;
     const config=settings(this.store.settings());
@@ -124,11 +135,16 @@ class Engine {
     if(event.foreign||event.echo)return null;
     if([...BOTS,...config.excluded].includes(event.login.toLowerCase()))return null;
     this.quiet.observe(event.channelId||event.channel||'');
-    const trigger=words(event.text)[0].toLowerCase();
+    const parts=commandWords(event),trigger=parts[0].toLowerCase();
+    const previous=this.snippets.observe({...event,text:chatText(event.text)},parts);
+    if(consumed)return null;
     if(!trigger.startsWith('!'))return null;
-    const c=this.store.commands().find(c=>c.trigger===trigger||c.aliases.includes(trigger));
+    const ordinary=this.store.commands().find(c=>c.trigger===trigger||c.aliases.includes(trigger));
+    const special=ordinary?null:this.snippets.match(trigger.normalize('NFC'));
+    const c=ordinary||special;
     if(!c)return null;
     const skipped=reason=>({command:c.trigger,user:event.login,messages:[],trace:[],reason});
+    if(special&&!this.snippets.allowed(event))return skipped('roleBlocked');
     if(config.paused)return skipped('commandsPaused');
     if(!c.enabled)return skipped('commandDisabled');
     if(!roleAllowed(c.role,event.badges))return skipped('roleBlocked');
@@ -136,6 +152,12 @@ class Engine {
       messages:this.quiet.canNotify()?[quietMessage[config.language]]:[]};
     const spam=this.spam.check(event,c,config);
     if(spam)return {...skipped(spam.reason),delivery:'message',...spam};
+    if(special){
+      const prepared=this.snippets.prepare(special,parts,event,previous,config.language);
+      const accepted=()=>{prepared.commit?.();if(config.quietMode)this.quiet.record();};
+      if(remember)remember(accepted);else accepted();
+      return {...skipped('ready'),delivery:'message',messages:prepared.messages};
+    }
     const now=this.now(),global=c.id,user=c.id+':'+event.userId;
     if((config.globalCooldowns&&now<(this.cooldowns.get(global)||0))||now<(this.cooldowns.get(user)||0))return skipped('cooldownActive');
     config.commandList=this.store.commands().filter(item=>item.enabled&&roleAllowed(item.role,event.badges)).map(item=>item.trigger).join(', ');

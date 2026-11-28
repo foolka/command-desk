@@ -2,7 +2,17 @@
 
 [Русский](../README.md) · [Українська](README.uk.md)
 
-Public release **0.4.3**. A local Windows Twitch command builder that replies as the broadcaster. No separate bot account, Streamer.bot or hosted backend is required.
+Public release **0.6.0**. A local Windows Twitch command builder that replies as the broadcaster. No separate bot account, Streamer.bot or hosted backend is required.
+
+## New in 0.6.0
+
+- **Notes and pastes:** save text in the app or chat and recall it by name. Each tab includes a command guide. All six commands require the channel owner or a nickname listed under Commands and access; moderator status alone is not enough.
+- **Lurkers:** `!lurk` adds the viewer's avatar to an OBS overlay. Enable Lurkers and add its separate source to OBS. Repeating the command does not move the viewer to the top.
+- **Reply targets:** directed commands such as `!кусь` and `!обнять` can target the author of the message being replied to. An explicit username still takes priority.
+
+For notes, use `!заметка [Name]`, `!заметка-добавить [Name]` and `!заметка-удалить [Name]`; pastes use `!паста` with the same suffixes. Names are editable in the app. To add an entry, send its text first, then the add command in your next message. Other viewers' messages do not interfere. Chat cannot overwrite an occupied name. Edit saved text in the app; names allow up to 80 characters and text up to 500. Notes and pastes are stored separately and included in backups, but not in ordinary command exports.
+
+Close the app and install the update over the existing version. Commands, drafts, settings and Twitch sign-in are retained.
 
 Fresh profiles include **10 editable commands and a command-list auto announcement**, all disabled until you choose to enable them. Updates never overwrite existing commands or restore deleted examples. [Launch Desk OBS](https://github.com/foolka/launch-desk-obs) 0.3.0+ can start the app normally or in the tray with OBS. Timed messages support `{commands}` for currently enabled commands available to everyone; empty or over-500-character results are skipped.
 

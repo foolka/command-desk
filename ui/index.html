@@ -3,12 +3,14 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width,initial-scale=1">
-		<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://static-cdn.jtvnw.net; frame-src http://127.0.0.1:*; connect-src 'none'; object-src 'none'; base-uri 'none'">
 		<title>Command Desk</title>
 		<link rel="stylesheet" href="style.css">
 		<link rel="stylesheet" href="builder.css">
 		<link rel="stylesheet" href="controls.css">
 		<link rel="stylesheet" href="taskbar.css">
+		<link rel="stylesheet" href="lurkers.css">
+		<link rel="stylesheet" href="snippets.css">
 		<script src="taskbar.js" defer></script>
 	</head>
 	<body>
@@ -42,6 +44,9 @@
 		<script src="reliability.js"></script>
 		<script src="builder.js"></script>
 		<script src="controls.js"></script>
+		<script src="../overlay/layout.js"></script>
+		<script src="lurkers.js"></script>
+		<script src="snippets.js"></script>
 		<script src="app.js"></script>
 	</body>
 </html>

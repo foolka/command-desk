@@ -1,7 +1,7 @@
 {
   "name": "command-desk",
   "productName": "Command Desk",
-  "version": "0.4.5",
+  "version": "0.6.0",
   "private": true,
   "description": "Editable Twitch chat command workflows for streamers",
   "author": "FermionaPlay",
@@ -16,6 +16,9 @@
     "test:ui": "node tools/test-ui.cjs",
     "test:selection": "node tools/test-selection.cjs",
     "test:controls": "node tools/test-controls.cjs",
+    "test:snippets": "node tools/test-snippets-ui.cjs",
+    "test:lurkers": "node tools/test-lurkers-ui.cjs",
+    "test:overlay": "node tools/test-lurker-overlay.cjs",
     "assets": "node tools/create-assets.cjs",
     "build": "node tools/build.cjs",
     "installer": "node tools/build-installer.cjs",

@@ -38,7 +38,7 @@ function updateStatus(){
   }
 }
 function renderNav(){
-  $('#nav').innerHTML=['commands','autoAnnouncements','protection','audience','history','connection'].map((key,i)=>`<button class="${view===key?'active':''}" data-view="${key}">${icon(['terminal','megaphone','shield-check','users','history','plug'][i])}${esc(t(key))}</button>`).join('')+
+  $('#nav').innerHTML=['commands','notes','pastes','lurkers','autoAnnouncements','protection','audience','history','connection'].map((key,i)=>`<button class="${view===key?'active':''}" data-view="${key}">${icon(['terminal','notebook-pen','clipboard-list','moon','megaphone','shield-check','users','history','plug'][i])}${esc(t(key))}</button>`).join('')+
     `<div class="nav-spacer"></div><span id="activity" role="status"></span>${iconButton('pause',state.settings.paused?'play':'pause',state.settings.paused?'resume':'pause')}`;
   updateStatus();
 }
@@ -60,6 +60,8 @@ function render(){
       <div class="workspace"><div id="editor"></div><aside id="simulation"></aside></div>`;
     renderList();renderEditor();renderSimulation();
   }else if(view==='connection')renderConnection();
+  else if(view==='lurkers')renderLurkers();
+  else if(view==='notes'||view==='pastes')renderSnippets();
   else if(view==='protection')renderProtection();
   else if(view==='autoAnnouncements')renderAnnouncements();
   else renderTable();
@@ -165,6 +167,8 @@ function renderTable(){
 }
 async function refresh(){
   state=await call('state');updateStatus();
+  if(view==='lurkers')refreshLurkers();
+  if(view==='notes'||view==='pastes')refreshSnippets();
   if(view==='connection'){renderAuth();icons();}
   if(view==='history'||view==='audience'){const scroll=$('.page-scroll')?.scrollTop||0;renderTable();$('.page-scroll').scrollTop=scroll;icons();}
 }

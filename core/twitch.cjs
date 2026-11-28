@@ -1,21 +1,30 @@
 const {loadSdk,CHATTERS_SCOPE}=require('./twitch-auth.cjs');
 const {Engine,chatText}=require('./engine.cjs');
 const {Announcements}=require('./announcements.cjs');
+const {lurkerMessageKey}=require('./lurkers.cjs');
 class Twitch{
-  constructor({auth,store,sdk=loadSdk,test=false,now=Date.now}){
-    Object.assign(this,{auth,store,sdk,test,now});
+  constructor({auth,store,sdk=loadSdk,test=false,now=Date.now,lurkers=null}){
+    Object.assign(this,{auth,store,sdk,test,now,lurkers});
     this.engine=new Engine({store,now});this.generation=0;this.queue=[];this.status='offline';this.sentAt=[];this.outgoing=new Map();
-    this.audienceNextAt=0;this.audienceJob=null;
+    this.audienceNextAt=0;this.audienceJob=null;this.outgoingIds=new Map();
+    this.syncChannel();
     this.announcements=new Announcements(store,now);this.live=false;this.liveCheckedAt=0;
-    auth.on('authorized',()=>{this.stop();if(!test)void this.tick();});
+    auth.on('authorized',()=>{this.stop();this.syncChannel();if(!test)void this.tick();});
     auth.on('expired',()=>this.stop());auth.on('retry',()=>this.stop());
     if(!test){this.timer=setInterval(()=>void this.tick(),15000);this.timer.unref();}
+  }
+  // Reconnects keep echo protection; a different broadcaster starts a new scope.
+  syncChannel(){
+    const id=this.auth.saved?.user?.id;if(!id)return;
+    if(this.outgoingChannel&&this.outgoingChannel!==id){this.outgoing.clear();this.outgoingIds.clear();this.engine.snippets.reset();}
+    this.outgoingChannel=id;this.lurkers?.setChannel(id);
   }
   set(status){if(this.status!==status){this.status=status;this.store.log('connection',{status});}}
   stop(){
     this.generation++;this.listener?.stop();this.listener=null;this.api=null;
     this.queue=[];clearTimeout(this.sendTimer);this.engine.reset();this.set('offline');
     this.audienceJob=null;this.audienceNextAt=0;this.engine.audience.clear('onlineOffline');
+    this.lurkers?.disconnected();
     this.live=false;this.liveCheckedAt=0;
     this.announcements.messages=0;
   }
@@ -27,17 +36,20 @@ class Twitch{
       if(!this.api){
         const sdk=await this.sdk(),provider=await this.auth.getProvider();if(gen!==this.generation)return;
         const user=this.auth.saved.user;
+        this.syncChannel();
         this.api=new sdk.ApiClient({authProvider:provider,logger:{minLevel:'error'}});
         const listener=new sdk.EventSubWsListener({apiClient:this.api,logger:{minLevel:'error'}});
         this.listener=listener;this.socketSince=Date.now();this.set('connecting');
         const current=()=>gen===this.generation;
         listener.onSubscriptionCreateSuccess(()=>{if(current()){this.set('ready');void this.refreshAudience();void this.refreshLive();void this.drain();}});
-        listener.onSubscriptionCreateFailure(()=>{if(current())this.set('error');});
+        listener.onSubscriptionCreateFailure(()=>{if(current()){this.lurkers?.presenceUnavailable();this.set('error');}});
         listener.onRevoke(()=>{if(current()){this.stop();this.auth.invalidate('Нужно заново войти через Twitch и разрешить доступ.');}});
-        listener.onUserSocketDisconnect(()=>{if(current()){this.socketSince=Date.now();this.audienceJob=null;this.audienceNextAt=0;this.engine.audience.clear('onlineOffline');this.set('reconnecting');}});
+        listener.onUserSocketDisconnect(()=>{if(current()){this.socketSince=Date.now();this.audienceJob=null;this.audienceNextAt=0;this.engine.audience.clear('onlineOffline');this.lurkers?.disconnected();this.set('reconnecting');}});
         listener.onChannelChatMessage(user.id,user.id,event=>{
           if(!current())return;
           this.receive({id:event.messageId,text:event.messageText,userId:event.chatterId,login:event.chatterName,name:event.chatterDisplayName,
+            reply:event.parentMessageId?{messageId:event.parentMessageId,userId:event.parentMessageUserId,login:event.parentMessageUserName,
+              name:event.parentMessageUserDisplayName,threadLogin:event.threadMessageUserName}:null,
             channelId:user.id,channel:user.login,badges:event.badges,foreign:!!event.sourceBroadcasterId&&event.sourceBroadcasterId!==user.id});
         });
         listener.start();
@@ -50,6 +62,14 @@ class Twitch{
       }
     }catch{if(gen===this.generation){this.stop();this.set('error');}}
     finally{this.busy=false;}
+  }
+  async fetchAvatar(userId){
+    const api=this.api,owner=this.auth.saved?.user?.id,gen=this.generation;
+    if(!api||!owner||!/^\d+$/.test(String(userId)))return '';
+    // The lookup subject is not the token owner; public OAuth has no app token.
+    const user=await api.asUser(owner,client=>client.users.getUserById(userId));
+    if(api!==this.api||gen!==this.generation||owner!==this.auth.saved?.user?.id)return '';
+    return user?.profilePictureUrl||'';
   }
   async refreshLive(){
     if(!this.api?.streams||this.liveJob||this.now()-this.liveCheckedAt<60000)return;
@@ -72,16 +92,17 @@ class Twitch{
     void this.drain();
   }
   async refreshAudience(){
-    if(!this.api||this.status!=='ready')return;
+    this.syncChannel();
+    if(!this.api||this.status!=='ready'){this.audienceJob=null;this.lurkers?.presenceUnavailable();return;}
     const audience=this.engine.audience;
     if(!this.auth.saved?.token?.scope?.includes(CHATTERS_SCOPE)){
       if(audience.status()!=='onlinePermission')this.store.log('onlinePermission');
-      audience.clear('onlinePermission');return;
+      audience.clear('onlinePermission');this.audienceJob=null;this.lurkers?.presenceUnavailable();return;
     }
     if(this.audienceJob||this.now()<this.audienceNextAt)return;
     const api=this.api,user=this.auth.saved.user.id,gen=this.generation,job={};
     this.audienceJob=job;this.audienceNextAt=this.now()+30000;
-    const current=()=>this.audienceJob===job&&this.generation===gen;
+    const current=()=>this.audienceJob===job&&this.generation===gen&&this.status==='ready'&&this.auth.saved?.user?.id===user;
     let timeout;
     try{
       // Commit only a complete snapshot: a failed later page must not bias the draw.
@@ -107,22 +128,26 @@ class Twitch{
       })]);
       if(!current())return;
       const previous=audience.status();audience.replace(users);
+      this.lurkers?.presence(users);
       if(previous!=='onlineReady')this.store.log('onlineReady',{count:audience.users.length});
     }catch(error){
       if(!current())return;
       const reason=error?.statusCode===403||error?.name==='MissingScopeError'?'onlinePermission':'onlineUnavailable';
       if(audience.status()!==reason)this.store.log(reason,{status:Number(error?.statusCode)||0});
-      audience.clear(reason);
-    }finally{clearTimeout(timeout);if(current())this.audienceJob=null;}
+      audience.clear(reason);this.lurkers?.presenceUnavailable();
+    }finally{clearTimeout(timeout);if(this.audienceJob===job)this.audienceJob=null;}
   }
   receive(event){
     try{
+      this.syncChannel();
       const now=this.now();
       for(const [text,until]of this.outgoing)if(until<now)this.outgoing.delete(text);
-      event.echo=event.userId===event.channelId&&this.outgoing.has(chatText(event.text));
-      if(!this.store.settings().paused)this.announcements.activity(event);
+      for(const [id,until]of this.outgoingIds)if(until<now)this.outgoingIds.delete(id);
+      event.echo=!!event.echo||(event.userId===event.channelId&&(this.outgoingIds.has(event.id)||this.outgoing.has(chatText(event.text))));
+      const consumed=!!this.lurkers?.receive(event);
+      if(!consumed&&!this.store.settings().paused)this.announcements.activity(event);
       let remember;
-      const result=this.engine.receive(event,commit=>{remember=commit;});if(!result)return;
+      const result=this.engine.receive(event,commit=>{remember=commit;},consumed);if(!result)return;
       const quietNotice=result.reason==='quietCooldown';
       if(quietNotice&&(!result.messages.length||this.sendingQuiet||this.queue.some(item=>item.quietNotice)))return;
       if(!result.messages.length){this.store.log(result.reason,{command:result.command,user:result.user});return;}
@@ -132,8 +157,8 @@ class Twitch{
       // Interactive replies take precedence over an automatic announcement still waiting to send.
       const timerIndex=this.queue.findIndex(item=>item.timerId);
       const items=result.messages.map(message=>({message,command:result.command,user:result.user,delivery:result.delivery,color:result.color,at:now,...(quietNotice?{quietNotice:true}:{})}));
-      this.queue.splice(timerIndex<0?this.queue.length:timerIndex,0,...items);
       remember?.();
+      this.queue.splice(timerIndex<0?this.queue.length:timerIndex,0,...items);
       void this.drain();
     }catch(e){this.store.log('commandError',{code:['messageTooLong','invalidNumberSource'].includes(e.message)?e.message:'invalidCommand'});}
   }
@@ -162,7 +187,17 @@ class Twitch{
         this.announcements.reserve(item.message,item.timerId);
         await this.api.chat.sendAnnouncement(this.auth.saved.user.id,{message:item.message,color:item.color});
       }else sent=await this.api.chat.sendChatMessage(this.auth.saved.user.id,item.message);
-      if(gen===this.generation){if(item.quietNotice)this.engine.quiet.notified();if(sent.id)this.store.claim(sent.id);this.store.log('sent',{command:item.command,user:item.user,message:item.message});}
+      if(gen===this.generation){
+        if(item.quietNotice)this.engine.quiet.notified();
+        if(sent.id){
+          this.store.claim(sent.id);this.outgoingIds.set(sent.id,this.now()+86400000);
+          if(this.lurkers)this.store.claim(lurkerMessageKey(this.auth.saved.user.id,sent.id));
+          if(this.outgoingIds.size>10000)this.outgoingIds.delete(this.outgoingIds.keys().next().value);
+          // Once Twitch supplies an ID, identical manual broadcaster text is not an echo.
+          this.outgoing.delete(chatText(item.message));
+        }
+        this.store.log('sent',{command:item.command,user:item.user,message:item.message});
+      }
     }catch(e){
       if(gen===this.generation)this.store.log('sendFailed',{command:item.command,status:Number(e.statusCode)||0});
       // A timeout may mean the message arrived. Never resend an ambiguous request.

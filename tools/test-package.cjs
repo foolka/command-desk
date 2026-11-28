@@ -25,6 +25,21 @@ async function launch(){app=await electron.launch({executablePath:path.join(fold
   assert.equal(preview.ok,true);assert.ok(preview.value.messages[0].includes('@ViewerOne'));assert.ok(preview.value.messages[0].includes('@ViewerTwo'));
   assert.equal(JSON.parse(fs.readFileSync(path.join(profile,'profile-identity.json'),'utf8')).id,id);
   assert.equal(s.value.connection,'offline');assert.equal(s.value.auth.user,null);
+  // Exercise the shipped engine without a Twitch connection or production profile.
+  const replyChecks=await app.evaluate(({app})=>{
+    const load=process.getBuiltinModule('module').createRequire(app.getAppPath()+'/main.cjs');
+    const {Engine}=load('./core/engine.cjs');
+    const {normalize}=load('./core/model.cjs');
+    const command=normalize({trigger:'!hug',steps:[{type:'target',variable:'target'}],responses:['{user} {target}'],userCooldown:0});
+    const engine=new Engine({store:{commands:()=>[command],settings:()=>({antiSpam:false}),claim:()=>true}});
+    const event={id:'offline',userId:'1',login:'author',name:'Author',channel:'host',
+      reply:{messageId:'parent',login:'recipient',name:'Recipient',threadLogin:'threadstarter'}};
+    const result=['!hug','@ThreadStarter !hug','!hug @Explicit'].map(text=>engine.receive({...event,text}).messages);
+    command.steps=[{type:'number',variable:'amount',min:42,max:42}];command.responses=['{user} {amount}'];
+    result.push(engine.receive({...event,text:'@ThreadStarter !hug'}).messages);
+    return result;
+  });
+  assert.deepEqual(replyChecks,[['@Author @Recipient'],['@Author @Recipient'],['@Author @Explicit'],['@Author 42']]);
   console.log('Packaged EXE verified: isolated profile, no packaged personal data, command and identity survive restart, preview mentions both participants.');
  }finally{if(app)await app.close();assert.ok(path.resolve(profile).startsWith(path.resolve(os.tmpdir())+path.sep+'command-desk-package-'));fs.rmSync(profile,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

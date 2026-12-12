@@ -144,7 +144,7 @@ test('Real SDK nested replies flow through the adapter and queue without retaini
     start(){this.ready();}stop(){}
   }
   class ApiClient{chat={sendChatMessage:async(channel,message)=>{sent.push({channel,message});return{id:'out'+sent.length};}};}
-  const twitch=new Twitch({auth,store:f.store,test:true,sdk:async()=>({ApiClient,EventSubWsListener:Listener})});
+  const twitch=new Twitch({auth,store:f.store,test:true,speech:async()=>null,sdk:async()=>({ApiClient,EventSubWsListener:Listener})});
   t.after(()=>twitch.dispose());twitch.test=false;await twitch.tick();
   const {EventSubChannelChatMessageEvent}=await import('@twurple/eventsub-base');
   const received=[],receive=twitch.receive.bind(twitch);twitch.receive=e=>{received.push(e);receive(e);};

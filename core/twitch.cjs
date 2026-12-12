@@ -2,9 +2,10 @@ const {loadSdk,CHATTERS_SCOPE}=require('./twitch-auth.cjs');
 const {Engine,chatText}=require('./engine.cjs');
 const {Announcements}=require('./announcements.cjs');
 const {lurkerMessageKey}=require('./lurkers.cjs');
+const {speechNotice}=require('./speech-notice.cjs');
 class Twitch{
-  constructor({auth,store,sdk=loadSdk,test=false,now=Date.now,lurkers=null}){
-    Object.assign(this,{auth,store,sdk,test,now,lurkers});
+  constructor({auth,store,sdk=loadSdk,test=false,now=Date.now,lurkers=null,speech=speechNotice}){
+    Object.assign(this,{auth,store,sdk,test,now,lurkers,speech});
     this.engine=new Engine({store,now});this.generation=0;this.queue=[];this.status='offline';this.sentAt=[];this.outgoing=new Map();
     this.audienceNextAt=0;this.audienceJob=null;this.outgoingIds=new Map();
     this.syncChannel();
@@ -178,7 +179,12 @@ class Twitch{
     this.lastSent=now;this.sentAt.push(now);
     this.outgoing.set(chatText(item.message),now+60000);
     if(item.quietNotice)this.engine.quiet.notified();
+    const speech = this.test ? null : await this.speech(this.auth.saved.user.login || this.auth.saved.user.name, item.message);
     try{
+      if(gen!==this.generation || !this.api || this.status!=='ready'){
+        if(speech)await speech.cancel();
+        return;
+      }
       let sent={};
       if(item.delivery==='announcement'){
         if(!this.canAnnounce())throw Error('announcementPermission');
@@ -187,6 +193,7 @@ class Twitch{
         this.announcements.reserve(item.message,item.timerId);
         await this.api.chat.sendAnnouncement(this.auth.saved.user.id,{message:item.message,color:item.color});
       }else sent=await this.api.chat.sendChatMessage(this.auth.saved.user.id,item.message);
+      if(sent.id && speech)await speech.delivered(sent.id);
       if(gen===this.generation){
         if(item.quietNotice)this.engine.quiet.notified();
         if(sent.id){
@@ -199,6 +206,7 @@ class Twitch{
         this.store.log('sent',{command:item.command,user:item.user,message:item.message});
       }
     }catch(e){
+      if(speech && e.statusCode && e.statusCode < 500)await speech.cancel();
       if(gen===this.generation)this.store.log('sendFailed',{command:item.command,status:Number(e.statusCode)||0});
       // A timeout may mean the message arrived. Never resend an ambiguous request.
     }finally{this.sending=false;this.sendingQuiet=false;if(gen===this.generation)void this.drain();}

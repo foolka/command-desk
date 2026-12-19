@@ -77,7 +77,7 @@ function renderTimer(timer){
 				${iconButton('removeTimer','trash-2','delete')}
 			</div>
 			<div class="grid two">${label('timerName',input('name',timer.name,'text','maxlength="80" required'))}${label('color',select('color',timer.color,['primary','blue','green','orange','purple']))}</div>
-			${label('timerText',`<textarea data-field="text" rows="3" maxlength="500" required placeholder="${t('timerPlaceholder')}">${esc(timer.text)}</textarea>`,'timerTextHelp')}
+			${emoteField('timerText',`<textarea data-field="text" rows="3" maxlength="500" required placeholder="${t('timerPlaceholder')}">${esc(timer.text)}</textarea>`,'timerTextHelp')}
 			<div class="grid two">${label('intervalMinutes',input('intervalMinutes',timer.intervalMinutes,'number','min="1" max="1440"'),'timerIntervalHelp')}${label('minMessages',input('minMessages',timer.minMessages,'number','min="0" max="10000"'),'timerRulesHelp')}</div>
 			<div class="tools"><button type="submit" class="primary b-action">${icon('save')}${t('save')}</button><span class="notice" data-timer-status>${t(timer.id&&!timer.dirty?'saved':'draft')}</span></div>
 		</form>

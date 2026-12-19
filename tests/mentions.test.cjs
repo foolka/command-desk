@@ -50,7 +50,7 @@ test('Real SDK request bodies contain both mentions for chat messages and announ
 	const {ApiClient}=await import('@twurple/api');
 	for(const delivery of ['message','announcement']){
 		const auth=new EventEmitter();auth.saved={user:{id:'10',login:'host'},token:{scope:['moderator:manage:announcements']}};
-		const command=normalize({...sample(),delivery,userCooldown:0,globalCooldown:0,responses:['{user} и {target}.']});
+		const command=normalize({...sample(),delivery,userCooldown:0,globalCooldown:0,responses:['{user} и {target}. bleedPurple 🔥']});
 		const saved=structuredClone(command),seen=new Set(),logs=[],meta=new Map();
 		const store={meta:(key,fallback)=>meta.get(key)??fallback,setMeta:(key,value)=>meta.set(key,value),settings:()=>({excluded:[],paused:false}),commands:()=>[command],claim:id=>{if(seen.has(id))return false;seen.add(id);return true;},log:(code,data)=>logs.push({code,data})};
 		const twitch=new Twitch({store,auth,test:true});t.after(()=>twitch.dispose());twitch.status='ready';
@@ -58,7 +58,7 @@ test('Real SDK request bodies contain both mentions for chat messages and announ
 		api.callApi=async request=>{calls.push(request);return {data:[{message_id:'out',is_sent:true}]};};
 		twitch.api=api;twitch.receive({...event,text:'!кусь @Bob'});await new Promise(resolve=>setImmediate(resolve));
 		assert.equal(calls.length,1,JSON.stringify({delivery,logs}));assert.equal(calls[0].url,delivery==='message'?'chat/messages':'chat/announcements');
-		assert.equal(calls[0].jsonBody.message,'@Alice и @Bob.');assert.deepEqual(command,saved);
-		assert.ok(logs.some(row=>row.code==='sent'&&row.data.message==='@Alice и @Bob.'));
+		assert.equal(calls[0].jsonBody.message,'@Alice и @Bob. bleedPurple 🔥');assert.deepEqual(command,saved);
+		assert.ok(logs.some(row=>row.code==='sent'&&row.data.message==='@Alice и @Bob. bleedPurple 🔥'));
 	}
 });

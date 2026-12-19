@@ -48,7 +48,7 @@ function renderSnippets(){
 					</div></div>
 					<div class="b-snippets__warning" data-snippet-remote hidden>${t('snippetChanged')}</div>
 					<label class="b-snippets__field"><span>${t('snippetTitle')}</span><input class="b-snippets__input" data-snippet-field="title" value="${esc(value.title)}" required></label>
-					<label class="b-snippets__field"><span>${t('snippetContent')}<span data-snippet-length></span></span><textarea class="b-snippets__text" data-snippet-field="content" rows="9" required>${esc(value.content)}</textarea></label>
+					${emoteField('snippetContent',`<textarea class="b-snippets__text" data-snippet-field="content" rows="9" required>${esc(value.content)}</textarea>`, '', '<span data-snippet-length></span>')}
 					<div class="b-snippets__heading"><span class="b-snippets__meta" data-snippet-author></span><div class="tools"><span class="b-snippets__meta" data-snippet-status></span><button class="primary" type="submit">${icon('save')}${t('save')}</button></div></div>
 				</form>
 				<details class="b-snippets__guide" open>

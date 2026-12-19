@@ -60,6 +60,7 @@ app.whenReady().then(async()=>{
   win.webContents.session.setPermissionRequestHandler((_,__,cb)=>cb(false));
   const actions={
     state:()=>state(),
+    globalEmotes:()=>twitch.globalEmotes(),
     snippetSave:input=>{const result=store.snippets.save(input);store.snippets.draft({kind:input.kind,value:null});return result;},
     snippetRemove:input=>store.snippets.remove(input),
     snippetSettings:input=>store.snippets.saveSettings(input),

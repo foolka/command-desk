@@ -89,10 +89,10 @@ function renderEditor(){
       <div class="b-announcement-warning" ${draft.delivery==='announcement'&&!state.auth.announcementsAllowed?'':'hidden'}>${t('announcementPermission')} <button type="button" data-view="connection">${t('connection')}</button></div>
       <div class="b-segment" role="group" aria-label="${t('responseMode')}">${['all','random','number'].map(mode=>`<button type="button" class="b-segment__button" data-action="replyMode" data-mode="${mode}" ${mode==='number'&&!draft.steps.some(s=>s.type==='number')?'disabled':''} aria-pressed="${(draft.responseMode||'all')===mode}">${icon(mode==='random'?'shuffle':mode==='number'?'chart-no-axes-combined':'list')}${t(mode==='random'?'randomReply':mode==='number'?'byNumber':'all')}</button>`).join('')}</div>
       ${draft.responseMode==='number'?label('numberSource',numberSource('responseVariable',draft.responseVariable||'amount',draft.steps),'orderedHelp'):''}
-      ${label('responses',textarea('responses',draft.responses,5),'responseHelp')}
+      ${emoteField('responses',textarea('responses',draft.responses,5),'responseHelp')}
       <div class="variables"><span>${t('variables')}</span>${['user','login','channel','args','arg1','command','commands',...draft.steps.map(s=>s.variable)].map(v=>`<button type="button" class="b-variable" data-action="insertVariable" data-variable="${esc(v)}" title="${esc(dictionaries[state.settings.language]['variable_'+v]||v)}">{${esc(v)}}</button>`).join('')}</div>
-      <div class="grid two fallback">${label('noTargetText',input('noTargetText',draft.noTargetText))}
-      ${label('invalidTargetText',input('invalidTargetText',draft.invalidTargetText))}</div></section>
+      <div class="grid two fallback">${emoteField('noTargetText',input('noTargetText',draft.noTargetText))}
+      ${emoteField('invalidTargetText',input('invalidTargetText',draft.invalidTargetText))}</div></section>
     <section class="grid three">${label('role',select('role',draft.role,['everyone','subscribers','vips','mods','broadcaster']))}
       ${label('globalCooldown',input('globalCooldown',draft.globalCooldown,'number',`min="0" max="86400" ${state.settings.globalCooldowns?'':'disabled'}`),'globalGateHelp')}
       ${label('userCooldown',input('userCooldown',draft.userCooldown,'number','min="0" max="86400"'),'cooldownHelp')}</section>
@@ -107,10 +107,10 @@ function renderStep(s,index){
     ${label('pool',`<input value="${esc(t('onlinePool'))}" readonly>`,'poolHelp')}</div><label class="check"><input data-prop="allowSelf" type="checkbox" ${s.allowSelf?'checked':''}>${t('allowSelf')}</label>`;
   if(s.type==='choice'){
     const previous=draft.steps.slice(0,index),mode=s.selectionMode||(previous.some(p=>p.type==='number'&&p.variable==='amount')?'number':'random');
-    content=`<div class="grid two">${label('listSelection',`<select data-prop="selectionMode"><option value="random" ${mode==='random'?'selected':''}>${t('listRandom')}</option><option value="number" ${mode==='number'?'selected':''} ${previous.some(p=>p.type==='number')?'':'disabled'}>${t('byNumber')}</option></select>`,'orderedHelp')}${mode==='number'?label('numberSource',prop('numberVariable',numberSource('numberVariable',s.numberVariable||'amount',previous))):''}</div>`+label('choices',prop('choices',textarea('choices',s.choices,4)),mode==='number'?'orderedHelp':'');
+    content=`<div class="grid two">${label('listSelection',`<select data-prop="selectionMode"><option value="random" ${mode==='random'?'selected':''}>${t('listRandom')}</option><option value="number" ${mode==='number'?'selected':''} ${previous.some(p=>p.type==='number')?'':'disabled'}>${t('byNumber')}</option></select>`,'orderedHelp')}${mode==='number'?label('numberSource',prop('numberVariable',numberSource('numberVariable',s.numberVariable||'amount',previous))):''}</div>`+emoteField('choices',prop('choices',textarea('choices',s.choices,4)),mode==='number'?'orderedHelp':'');
   }
   if(s.type==='number')content=`<div class="grid two">${label('min',prop('min',input('min',s.min,'number','min="-1000000" max="1000000"')))}${label('max',prop('max',input('max',s.max,'number','min="-1000000" max="1000000"')))}</div>`;
-  if(s.type==='text')content=label('textValue',prop('text',textarea('text',s.text,2)),'variableHelp');
+  if(s.type==='text')content=emoteField('textValue',prop('text',textarea('text',s.text,2)),'variableHelp');
   return `<div class="step" data-step="${index}"><div class="step-heading"><span class="step-index">${index+1}</span>${icon({target:'user-round',choice:'shuffle',number:'dices',text:'text-cursor-input'}[s.type])}<span class="b-step-label">${t(s.type)}</span>
     <div class="tools">${iconButton('up','arrow-up','up',`data-index="${index}" ${index===0?'disabled':''}`)}${iconButton('down','arrow-down','down',`data-index="${index}" ${index===draft.steps.length-1?'disabled':''}`)}${iconButton('removeStep','x','removeStep',`data-index="${index}"`)}</div></div>
     ${f('variable','variableHelp')}${content}</div>`;

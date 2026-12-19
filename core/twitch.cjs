@@ -64,6 +64,17 @@ class Twitch{
     }catch{if(gen===this.generation){this.stop();this.set('error');}}
     finally{this.busy=false;}
   }
+  // Use the connected broadcaster's token; global emotes require no additional scopes.
+  async globalEmotes(){
+    const api=this.api,owner=this.auth.saved?.user?.id;
+    if(!api||!owner)return [];
+    try{
+      const items=await api.asUser(owner,client=>client.chat.getGlobalEmotes());
+      if(api!==this.api||owner!==this.auth.saved?.user?.id)return [];
+      return items.filter(({name,id})=>typeof name==='string'&&/^[^\s{}\p{C}]{1,100}$/u.test(name)&&
+        typeof id==='string'&&/^[\w-]{1,128}$/.test(id)).map(({name,id})=>({name,id}));
+    }catch{return [];}
+  }
   async fetchAvatar(userId){
     const api=this.api,owner=this.auth.saved?.user?.id,gen=this.generation;
     if(!api||!owner||!/^\d+$/.test(String(userId)))return '';

@@ -2,7 +2,11 @@
 
 [Русский](../README.md) · [Українська](README.uk.md)
 
-Public release **0.6.0**. A local Windows Twitch command builder that replies as the broadcaster. No separate bot account, Streamer.bot or hosted backend is required.
+Public release **0.6.2**. A local Windows Twitch command builder that replies as the broadcaster. No separate bot account, Streamer.bot or hosted backend is required.
+
+## New in 0.6.2
+
+Insert emoji and global Twitch emotes in replies and announcements. Connect to Twitch to load its emote list.
 
 ## New in 0.6.0
 
